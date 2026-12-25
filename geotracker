@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ГеоТрекер — отслеживание геолокации</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="data:application/manifest+json,{%22name%22:%22ГеоТрекер%22,%22short_name%22:%22ГеоТрекер%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%230f172a%22,%22theme_color%22:%22%230f172a%22,%22icons%22:[{%22src%22:%22data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjQyIiBmaWxsPSIjMGYxNzJhIi8+PGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iNjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YmRmOCIgc3Ryb2tlLXdpZHRoPSI0IiBvcGFjaXR5PSIuMyIvPjxjaXJjbGUgY3g9Ijk2IiBjeT0iOTYiIHI9IjM4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iNCIgb3BhY2l0eT0iLjYiLz48cGF0aCBkPSJNOTYgMTI2IEwxMTAgOTQgQTE4IDE4IDAgMSAwIDgyIDk0IFoiIGZpbGw9IiNmYjkzM2MiLz48Y2lyY2xlIGN4PSI5NiIgY3k9Ijk0IiByPSI3IiBmaWxsPSIjZmZmIi8+PC9zdmc+%22,%22sizes%22:%22192x192%22,%22type%22:%22image/svg+xml%22}]}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#0f172a; --surface:#1e293b; --surface-2:#0f172a;
+    --border:#334155; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#38bdf8; --accent-2:#818cf8;
+    --danger:#ef4444; --warn:#f59e0b; --ok:#22c55e;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;overflow:hidden;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{font-family:inherit;}
+
+  /* ================= Каркас ================= */
+  .app{
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;
+  }
+
+  /* ================= Шапка ================= */
+  .header{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;background:var(--surface);
+    border-bottom:1px solid var(--border);
+    padding-top:max(10px, env(safe-area-inset-top));
+    flex-shrink:0;
+  }
+  .logo{
+    width:36px;height:36px;border-radius:10px;flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;font-size:18px;
+    box-shadow:0 4px 14px rgba(56,189,248,.3);
+  }
+  .brand{flex:1;min-width:0;}
+  .brand h1{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;}
+  .brand p{margin:1px 0 0;font-size:11px;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 10px;border-radius:999px;font-size:11px;font-weight:600;
+    background:var(--surface-2);border:1px solid var(--border);color:var(--muted);
+    white-space:nowrap;
+  }
+  .pill.is-on{background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.4);color:#86efac;}
+  .pill.is-err{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4);color:#fca5a5;}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+  .pill.is-on .dot{animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  /* ================= Экраны ================= */
+  .screens{flex:1;position:relative;min-height:0;}
+  .screen{position:absolute;inset:0;display:none;}
+  .screen.is-active{display:flex;}
+
+  /* ================= Общая кнопка ================= */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    padding:11px 15px;border-radius:11px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text);
+    font-size:14px;font-weight:500;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .08s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:#273449;border-color:#475569;}
+  .btn:active{transform:scale(.97);}
+  .btn--primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    border-color:transparent;color:#04212e;font-weight:700;
+  }
+  .btn--primary:hover{filter:brightness(1.08);background:linear-gradient(135deg,var(--accent),var(--accent-2));}
+  .btn--danger{color:#fca5a5;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08);}
+  .btn--danger:hover{background:rgba(239,68,68,.16);}
+  .btn--sm{padding:8px 11px;font-size:12.5px;border-radius:9px;}
+  .btn--icon{padding:8px 11px;font-size:16px;line-height:1;}
+
+  /* ================= ЭКРАН 1: Выбор роли ================= */
+  .role-screen{
+    flex-direction:column;align-items:center;justify-content:center;
+    padding:24px;gap:22px;overflow-y:auto;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(56,189,248,.12), transparent 55%),
+      var(--bg);
+  }
+  .role-hero{text-align:center;max-width:460px;}
+  .role-hero__icon{
+    width:80px;height:80px;border-radius:24px;margin:0 auto 18px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;font-size:38px;
+    box-shadow:0 12px 40px rgba(56,189,248,.35);
+  }
+  .role-hero h2{margin:0 0 8px;font-size:23px;font-weight:750;letter-spacing:-.02em;}
+  .role-hero p{margin:0;color:var(--muted);font-size:14px;line-height:1.55;}
+
+  .role-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:520px;width:100%;}
+  @media (max-width:520px){.role-cards{grid-template-columns:1fr;}}
+
+  .role-card{
+    background:var(--surface);border:1.5px solid var(--border);
+    border-radius:16px;padding:20px;cursor:pointer;
+    text-align:left;color:var(--text);
+    transition:transform .15s,border-color .15s,box-shadow .15s;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .role-card:hover{border-color:var(--accent);transform:translateY(-3px);
+    box-shadow:0 12px 32px rgba(56,189,248,.18);}
+  .role-card__icon{
+    width:48px;height:48px;border-radius:14px;
+    display:grid;place-items:center;font-size:24px;
+  }
+  .role-card__title{font-size:16px;font-weight:700;}
+  .role-card__desc{font-size:12.5px;color:var(--muted);line-height:1.5;}
+
+  /* ================= ЭКРАН 2: Родитель ================= */
+  .parent-screen{flex-direction:column;}
+
+  #map{flex:1;background:#1e293b;}
+
+  .map-overlay{
+    position:absolute;z-index:500;pointer-events:none;
+  }
+  .map-overlay--tl{top:12px;left:12px;}
+  .map-overlay--tr{top:12px;right:12px;pointer-events:auto;}
+  .map-overlay--bl{bottom:12px;left:12px;}
+
+  .map-btn{
+    pointer-events:auto;
+    width:42px;height:42px;border-radius:12px;
+    background:rgba(15,23,42,.9);border:1px solid var(--border);
+    color:var(--text);cursor:pointer;font-size:17px;
+    display:grid;place-items:center;
+    backdrop-filter:blur(10px);
+    transition:background .15s;
+    box-shadow:0 4px 14px rgba(0,0,0,.3);
+  }
+  .map-btn:hover{background:#273449;}
+  .map-btn:active{transform:scale(.94);}
+
+  .coords-ba
